@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="MARKETING OS">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#141a3d"/><stop offset="1" stop-color="#0b1020"/></linearGradient>
+<linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#38bdf8"/></linearGradient>
+</defs>
+<rect width="108" height="108" rx="24" fill="url(#bg)"/>
+<circle cx="54" cy="54" r="34" fill="none" stroke="#27315f" stroke-width="1.5"/>
+<path d="M32 72V38L54 60L76 38V72" fill="none" stroke="url(#m)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="32" cy="34" r="5" fill="#38bdf8"/><circle cx="76" cy="34" r="5" fill="#8b5cf6"/><circle cx="54" cy="60" r="5" fill="#e8ebff"/>
+</svg>

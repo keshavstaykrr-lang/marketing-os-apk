@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
+<title>MARKETING OS</title>
+<style>
+:root{--bg:#0b1020;--card:#141a33;--card2:#1b2347;--line:#27315f;--tx:#e8ebff;--mu:#9aa4d6;--pu:#7c5cff;--bl:#38bdf8;--ok:#34d399;--wa:#fbbf24;--er:#f87171}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--bl)}
+h1,h2,h3{margin:0 0 8px}h2{font-size:20px}h3{font-size:16px}
+.tag{color:var(--mu);margin:0 0 18px}
+input,select,textarea{width:100%;background:#0e1430;border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin:0 0 10px}
+textarea{min-height:90px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--bl);outline-offset:1px}
+.btn{background:linear-gradient(135deg,var(--pu),#4f7cff);border:0;border-radius:10px;padding:11px 16px;font-weight:600;cursor:pointer}
+.btn.sm{padding:6px 11px;font-size:13px}.btn.g{background:var(--card2);border:1px solid var(--line)}
+.btn.ok{background:#12805c}.btn.er{background:#8f2b2b}
+.err{color:var(--er);min-height:20px;margin:6px 0}
+#app{display:none}
+#side{position:fixed;top:0;bottom:0;left:0;width:240px;background:#0a0e1d;border-right:1px solid var(--line);padding:16px 10px;overflow:auto;z-index:30}
+.brand{font-weight:800;font-size:18px;padding:0 8px 12px;letter-spacing:.3px}
+.brand span{color:var(--bl)}
+.nav a{display:block;padding:9px 12px;border-radius:9px;color:var(--mu);text-decoration:none;cursor:pointer}
+.nav a:hover{background:var(--card)}.nav a.on{background:var(--card2);color:var(--tx);box-shadow:inset 3px 0 0 var(--pu)}
+#main{margin-left:240px;padding:16px 22px 90px;max-width:1100px}
+#demo{background:#2a2250;border:1px solid var(--pu);border-radius:10px;padding:8px 12px;margin-bottom:14px;font-size:13px}
+#top{display:none}#bot{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.grid .card{margin:0}
+.big{font-size:28px;font-weight:700}.mu{color:var(--mu);font-size:13px}
+.badge{display:inline-block;border-radius:20px;padding:2px 10px;font-size:12px;background:var(--card2);border:1px solid var(--line)}
+.s-Completed{color:var(--ok)}.s-Running,.s-Assigned{color:var(--bl)}.s-Failed{color:var(--er)}.s-Waiting{color:var(--wa)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+pre{white-space:pre-wrap;word-wrap:break-word;background:#0e1430;border-radius:10px;padding:10px;margin:8px 0;font:13px/1.5 ui-monospace,Menlo,monospace}
+details summary{cursor:pointer;color:var(--bl)}
+.chip{background:var(--card2);border:1px solid var(--line);border-radius:20px;padding:5px 11px;font-size:13px;cursor:pointer}
+.bars{display:flex;gap:6px;align-items:flex-end;height:120px;margin:10px 0}
+.bars div{flex:1;background:linear-gradient(var(--bl),var(--pu));border-radius:6px 6px 0 0;min-height:4px}
+.tl{border-left:2px solid var(--line);margin-left:6px;padding-left:12px}
+.tl .t{margin-bottom:10px}
+@media(max-width:860px){
+ #side{transform:translateX(-100%);transition:transform .2s;width:260px}#side.open{transform:none}
+ #main{margin-left:0;padding:12px 14px 90px}
+ #top{display:flex;position:sticky;top:0;z-index:20;background:var(--bg);align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
+ #bot{display:flex;position:fixed;bottom:0;left:0;right:0;background:#0a0e1d;border-top:1px solid var(--line);z-index:20;padding-bottom:env(safe-area-inset-bottom)}
+ #bot a{flex:1;text-align:center;padding:10px 2px;font-size:12px;color:var(--mu);text-decoration:none}#bot a.on{color:var(--tx);box-shadow:inset 0 2px 0 var(--pu)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+
+<div id="app" style="display:block">
+ <div id="top"><button class="btn g sm" id="menu" aria-label="Open menu">Menu</button><b><img src="icon.svg" alt="" width="22" height="22" style="vertical-align:middle;margin-right:6px;border-radius:6px">MARKETING <span style="color:var(--bl)">OS</span></b><span class="badge">DEMO</span></div>
+ <nav id="side"><div class="brand"><img src="icon.svg" alt="" width="28" height="28" style="vertical-align:middle;margin-right:8px;border-radius:7px">MARKETING <span>OS</span></div><div class="nav" id="nav"></div></nav>
+ <div id="main"><div id="demo"><b>Demo Mode.</b> Works offline on this device. Output is sample data: nothing is published, no ad money is spent, no account is connected.</div><div id="view"></div></div>
+ <nav id="bot"></nav>
+</div>
+
+<script src="engine.js"></script>
+<script>
+const PAGES=[["dashboard","Dashboard"],["command","AI Command Center"],["team","My AI Team"],["research","Research Hub"],["content","Content Studio"],["creative","Creative Studio"],["social","Social Media Manager"],["ads","Advertisement Cloud"],["leads","Leads & CRM"],["analytics","Analytics"],["automation","Automation Center"],["approvals","Approval Center"],["integrations","Integration Hub"],["reports","Reports"],["settings","Settings"]];
+const BOT=[["dashboard","Home"],["command","Command"],["approvals","Approvals"],["leads","Leads"],["more","More"]];
+const STAGES=["New","Contacted","Interested","Qualified","Negotiation","Converted","Lost"];
+let PAGE="dashboard",TIMER=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(path,method="GET",body){return window.MOS.api("/api"+path,method,body)}
+function toast(m){let t=$("#toast");if(!t){t=document.createElement("div");t.id="toast";t.style.cssText="position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1b2347;border:1px solid #7c5cff;color:#e8ebff;padding:10px 16px;border-radius:12px;z-index:99;max-width:86vw;text-align:center";document.body.appendChild(t)}t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",2600)}
+function logout(){}
+// ---- shell ----
+function buildNav(){
+ $("#nav").innerHTML=PAGES.map(p=>`<a data-p="${p[0]}">${p[1]}</a>`).join("");
+ $("#bot").innerHTML=BOT.map(p=>`<a data-p="${p[0]}" href="#">${p[1]}</a>`).join("");
+ document.querySelectorAll("[data-p]").forEach(a=>a.onclick=e=>{e.preventDefault();if(a.dataset.p==="more"){$("#side").classList.add("open");return}go(a.dataset.p)})}
+$("#menu").onclick=()=>$("#side").classList.toggle("open");
+function go(p){PAGE=p;$("#side").classList.remove("open");document.querySelectorAll("[data-p]").forEach(a=>a.classList.toggle("on",a.dataset.p===p));
+ clearInterval(TIMER);render();if(["dashboard","approvals","team","research","content","creative","social"].includes(p))TIMER=setInterval(render,4000);window.scrollTo(0,0)}
+async function boot(){buildNav();go(PAGE);window.MOS.start()}
+function render(){const f=R[PAGE];if(f)f().catch(e=>{$("#view").innerHTML=`<div class="card err">${esc(e.message)}</div>`})}
+const sc=s=>"s-"+s.split(" ")[0];
+function taskCard(t,acts=true){
+ const a=acts?(t.status==="Waiting for Approval"?`<button class="btn sm ok" onclick="act(${t.id},'approve')">Approve</button> <button class="btn sm er" onclick="act(${t.id},'reject')">Reject</button>`:(["Pending","Running","Assigned"].includes(t.status)?`<button class="btn sm g" onclick="act(${t.id},'cancel')">Cancel</button>`:(["Failed","Cancelled"].includes(t.status)?`<button class="btn sm g" onclick="act(${t.id},'retry')">Retry</button>`:""))):"";
+ return `<div class="card"><div class="row"><b>${esc(t.agent_name)}</b><span class="badge ${sc(t.status)}">${esc(t.status)}</span>${t.needs_approval?'<span class="badge">needs approval</span>':""}</div>
+ <div>${esc(t.title)}</div>${t.result?`<details ${t.status==="Waiting for Approval"?"open":""}><summary>View result</summary><pre>${esc(t.result)}</pre></details>`:""}
+ <details><summary>History</summary><pre>${esc((t.history||[]).map(h=>h.ts+"  "+h.event).join("\n"))}</pre></details><div class="row">${a}</div></div>`}
+async function act(id,a){try{await api(`/tasks/${id}/${a}`,"POST");render()}catch(e){toast(e.message)}}
+function projCard(p){return `<div class="card"><div class="row"><b>${esc(p.title)}</b><span class="badge ${sc(p.status)}">${esc(p.status)}</span></div><div class="tl">${p.tasks.map(t=>`<div class="t"><span class="badge ${sc(t.status)}">${esc(t.status)}</span> <b>${esc(t.agent_name)}</b><div class="mu">${esc(t.title)}</div></div>`).join("")}</div></div>`}
+function agentPage(title,agents,help){return async()=>{const ts=await api("/tasks?agents="+agents);
+ $("#view").innerHTML=`<h2>${title}</h2><p class="mu">${help}</p>`+(ts.length?ts.map(t=>taskCard(t)).join(""):`<div class="card">Nothing here yet. Go to <a href="#" onclick="go('command');return false">AI Command Center</a> and give an instruction.</div>`)}}
+// ---- pages ----
+const R={
+dashboard:async()=>{const [ps,ts,ls]=await Promise.all([api("/projects"),api("/tasks"),api("/leads")]);
+ const c=s=>ts.filter(t=>t.status===s).length;
+ $("#view").innerHTML=`<h2>Dashboard</h2><div class="grid">
+ <div class="card"><div class="mu">Projects</div><div class="big">${ps.length}</div></div>
+ <div class="card"><div class="mu">Tasks completed</div><div class="big">${c("Completed")}</div></div>
+ <div class="card"><div class="mu">Waiting for approval</div><div class="big" style="color:var(--wa)">${c("Waiting for Approval")}</div></div>
+ <div class="card"><div class="mu">Leads</div><div class="big">${ls.length}</div></div></div>
+ <h3>Latest projects</h3>`+(ps.slice(0,3).map(projCard).join("")||`<div class="card">No projects yet. Open <a href="#" onclick="go('command');return false">AI Command Center</a> and type your first instruction.</div>`)},
+command:async()=>{
+ if(!$("#cmd")){$("#view").innerHTML=`<h2>AI Command Center</h2><p class="mu">Tell your AI Marketing Manager what you want. It splits the work between agents.</p>
+ <textarea id="cmd" placeholder="Example: Create a 30-day Instagram strategy for my business, write content, design creatives, schedule posts and prepare a weekly report."></textarea>
+ <div class="row" style="margin-bottom:10px"><span class="chip" onclick="ex1(0)">30-day Instagram plan</span><span class="chip" onclick="ex1(1)">Reels + ads campaign</span><span class="chip" onclick="ex1(2)">Leads and replies</span></div>
+ <button class="btn" onclick="runCmd()">Run with my AI team</button><div class="err" id="cerr"></div><h3 style="margin-top:14px">Live task timeline</h3><div id="tl"></div>`}
+ const ps=await api("/projects");$("#tl").innerHTML=ps.slice(0,4).map(projCard).join("")||`<div class="card">No projects yet.</div>`},
+team:async()=>{const a=await api("/agents");$("#view").innerHTML=`<h2>My AI Team</h2><div class="grid">`+a.map(x=>{const n=Object.values(x.counts).reduce((p,c)=>p+c,0);return `<div class="card"><b>${esc(x.name)}</b><div class="mu">${esc(x.about)}</div><div style="margin-top:8px">Tasks: ${n} &nbsp; Done: ${x.counts.Completed||0} &nbsp; Failed: ${x.counts.Failed||0}</div></div>`}).join("")+`</div>`},
+research:agentPage("Research Hub","research,strategy","Market research and strategy results from your agents."),
+content:agentPage("Content Studio","content,video,quality","Captions, calendars, Reels scripts and quality checks. Copy text from the result to edit it in your own notes app."),
+creative:agentPage("Creative Studio","creative","Design briefs. Canva is not connected in Demo Mode."),
+social:agentPage("Social Media Manager","social,engagement","Posting schedules and prepared replies. Nothing is posted in Demo Mode."),
+ads:async()=>{if(!$("#ad_obj")){$("#view").innerHTML=`<h2>Advertisement Cloud</h2><p class="mu">Plan a paid campaign. Nothing launches and no money is spent without your approval (and never in Demo Mode).</p>
+ <div class="card"><select id="ad_pl"><option>Meta Ads</option><option>Google Ads</option><option>YouTube Ads</option><option>LinkedIn Ads</option></select>
+ <select id="ad_obj"><option>Leads</option><option>Traffic</option><option>Awareness</option><option>Sales</option></select>
+ <input id="ad_au" placeholder="Target audience (e.g. families in Pune, 28-45)"><input id="ad_bu" placeholder="Total budget (e.g. 10000)"><input id="ad_da" placeholder="Daily spending limit (e.g. 500)">
+ <button class="btn" onclick="planAd()">Create ad plan</button><div class="err" id="aderr"></div></div><div id="adl"></div>`}
+ const ts=await api("/tasks?agents=ads");$("#adl").innerHTML=ts.map(t=>taskCard(t)).join("")},
+leads:async()=>{const ls=await api("/leads");
+ if(!$("#l_name")){$("#view").innerHTML=`<h2>Leads & CRM</h2><div class="card"><input id="l_name" placeholder="Name"><input id="l_con" placeholder="Phone or email"><input id="l_src" placeholder="Source (Instagram, referral...)"><input id="l_fu" type="date"><textarea id="l_no" placeholder="Notes"></textarea>
+ <label class="mu"><input type="checkbox" id="l_co" style="width:auto"> This person agreed to be contacted (consent)</label><div class="err" id="lerr"></div><button class="btn" onclick="addLead()">Add lead</button></div><div id="ll"></div>`}
+ $("#ll").innerHTML=ls.map(l=>`<div class="card"><b>${esc(l.name)}</b> <span class="mu">${esc(l.contact)} | ${esc(l.source)} ${l.followup?"| follow up "+esc(l.followup):""}</span><div>${esc(l.notes)}</div>
+ <select onchange="setStage(${l.id},this.value)">${STAGES.map(s=>`<option ${s===l.stage?"selected":""}>${s}</option>`).join("")}</select></div>`).join("")||`<div class="card">No leads yet. Add your first lead above.</div>`},
+analytics:async()=>{const a=await api("/analytics");const m=Math.max(...a.series.reach);
+ $("#view").innerHTML=`<h2>Analytics</h2><div class="card" style="border-color:var(--wa)"><b>${esc(a.label)}</b></div><div class="grid">`+Object.entries(a.totals).map(([k,v])=>`<div class="card"><div class="mu">${esc(k)}</div><div class="big">${esc(v)}</div></div>`).join("")+`</div>
+ <div class="card"><b>Reach, last 7 days (sample)</b><div class="bars">${a.series.reach.map(v=>`<div style="height:${Math.round(v/m*100)}%" title="${v}"></div>`).join("")}</div></div>`},
+automation:async()=>{const l=await api("/automations");
+ if(!$("#au_n")){$("#view").innerHTML=`<h2>Automation Center</h2><p class="mu">Recurring workflows. In Demo Mode you run them by hand; real scheduling comes in Phase 3. Approval is always required.</p><div class="card"><input id="au_n" placeholder="Name (e.g. Weekly content plan)"><select id="au_s"><option>Daily</option><option selected>Weekly</option><option>Monthly</option></select><textarea id="au_c" placeholder="Instruction for the AI team"></textarea><div class="err" id="auerr"></div><button class="btn" onclick="addAuto()">Save automation</button></div><div id="aul"></div>`}
+ $("#aul").innerHTML=l.map(a=>`<div class="card"><b>${esc(a.name)}</b> <span class="badge">${esc(a.schedule)}</span> <span class="badge">${a.enabled?"On":"Off"}</span><div class="mu">${esc(a.command)}</div><div class="mu">Last run: ${esc(a.last_run||"never")}</div><div class="row"><button class="btn sm g" onclick="togAuto(${a.id})">${a.enabled?"Turn off":"Turn on"}</button><button class="btn sm" onclick="runAuto(${a.id})">Run now</button></div></div>`).join("")||`<div class="card">No automations yet.</div>`},
+approvals:async()=>{const ts=await api("/tasks?status=Waiting%20for%20Approval");$("#view").innerHTML=`<h2>Approval Center</h2><p class="mu">Nothing is published or spent until you approve. In Demo Mode, approval only simulates the action.</p>`+(ts.map(t=>taskCard(t)).join("")||`<div class="card">No approvals waiting. You are all caught up.</div>`)},
+integrations:async()=>{const l=await api("/integrations");$("#view").innerHTML=`<h2>Integration Hub</h2><p class="mu">Real connections (official APIs, OAuth) arrive in Phase 2. Nothing below is connected.</p><div class="grid">`+l.map(i=>`<div class="card"><b>${esc(i.name)}</b><div class="mu">${esc(i.group)}</div><span class="badge">${esc(i.status)}</span></div>`).join("")+`</div>`},
+reports:async()=>{if(!$("#rp")){$("#view").innerHTML=`<h2>Reports</h2><div class="row" style="margin-bottom:10px"><button class="btn" onclick="rep('daily')">Daily</button><button class="btn" onclick="rep('weekly')">Weekly</button><button class="btn" onclick="rep('monthly')">Monthly</button></div><pre id="rp">Choose a report type.</pre><h3>Activity log</h3><pre id="lg"></pre>`}
+ const l=await api("/logs");$("#lg").textContent=l.map(x=>x.ts+"  "+x.msg).join("\n")||"No activity yet."},
+settings:async()=>{if($("#b_n"))return;const m=await api("/me"),b=m.business;
+ $("#view").innerHTML=`<h2>Settings</h2><div class="card"><h3>Business profile</h3><p class="mu">Your agents use this in every result. Data is stored on this device only.</p>
+ <input id="b_n" placeholder="Business name" value="${esc(b.name)}"><input id="b_i" placeholder="Industry" value="${esc(b.industry)}"><input id="b_c" placeholder="City" value="${esc(b.city)}"><input id="b_t" placeholder="Brand tone" value="${esc(b.tone)}"><input id="b_a" placeholder="Target audience" value="${esc(b.audience)}"><input id="b_co" placeholder="Brand colors" value="${esc(b.colors)}">
+ <button class="btn" onclick="saveBiz()">Save profile</button></div><button class="btn g" id="erase" onclick="eraseData()">Erase all data on this device</button>`}
+};
+const EX=["Create a 30-day Instagram marketing strategy for my business, write content, design creatives, schedule approved posts and generate a weekly report.","Make Reels scripts and a Meta Ads campaign plan with a budget, then prepare the weekly report.","Manage my enquiries, prepare replies to comments and messages, and organise my leads."];
+function ex1(i){$("#cmd").value=EX[i]}
+async function runCmd(){try{$("#cerr").textContent="";await api("/command","POST",{text:$("#cmd").value});$("#cmd").value="";render()}catch(e){$("#cerr").textContent=e.message}}
+async function planAd(){try{await api("/ads/plan","POST",{platform:$("#ad_pl").value,objective:$("#ad_obj").value,audience:$("#ad_au").value,budget:$("#ad_bu").value,daily:$("#ad_da").value});$("#aderr").textContent="Plan created. Approve it in Approval Center.";render()}catch(e){$("#aderr").textContent=e.message}}
+async function addLead(){try{await api("/leads","POST",{name:$("#l_name").value,contact:$("#l_con").value,source:$("#l_src").value,followup:$("#l_fu").value,notes:$("#l_no").value,consent:$("#l_co").checked});["l_name","l_con","l_src","l_fu","l_no"].forEach(i=>$("#"+i).value="");$("#l_co").checked=false;$("#lerr").textContent="";render()}catch(e){$("#lerr").textContent=e.message}}
+async function setStage(id,s){try{await api("/leads/"+id,"PUT",{stage:s})}catch(e){toast(e.message)}}
+async function addAuto(){try{await api("/automations","POST",{name:$("#au_n").value,schedule:$("#au_s").value,command:$("#au_c").value});$("#au_n").value="";$("#au_c").value="";$("#auerr").textContent="";render()}catch(e){$("#auerr").textContent=e.message}}
+async function togAuto(id){await api(`/automations/${id}/toggle`,"POST");render()}
+async function runAuto(id){await api(`/automations/${id}/run`,"POST");go("command")}
+async function rep(p){const r=await api("/report?period="+p);$("#rp").textContent=r.text}
+function eraseData(){const b=$("#erase");if(!b.dataset.s){b.dataset.s=1;b.textContent="Tap again to erase everything";setTimeout(()=>{b.dataset.s="";b.textContent="Erase all data on this device"},4000);return}window.MOS.reset();location.reload()}
+async function saveBiz(){try{await api("/business","PUT",{name:$("#b_n").value,industry:$("#b_i").value,city:$("#b_c").value,tone:$("#b_t").value,audience:$("#b_a").value,colors:$("#b_co").value});toast("Profile saved.")}catch(e){toast(e.message)}}
+boot();
+</script></body></html>
