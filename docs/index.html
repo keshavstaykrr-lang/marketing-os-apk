@@ -53,7 +53,7 @@ details summary{cursor:pointer;color:var(--bl)}
 </style></head><body>
 
 <div id="app" style="display:block">
- <div id="top"><button class="btn g sm" id="menu" aria-label="Open menu">Menu</button><b><img src="icon.svg" alt="" width="22" height="22" style="vertical-align:middle;margin-right:6px;border-radius:6px">MARKETING <span style="color:var(--bl)">OS</span></b><span class="badge">DEMO</span></div>
+ <div id="top"><button class="btn g sm" id="menu" aria-label="Open menu">Menu</button><b><img src="icon.svg" alt="" width="22" height="22" style="vertical-align:middle;margin-right:6px;border-radius:6px">MARKETING <span style="color:var(--bl)">OS</span></b><span class="badge" id="mode_badge">DEMO</span></div>
  <nav id="side"><div class="brand"><img src="icon.svg" alt="" width="28" height="28" style="vertical-align:middle;margin-right:8px;border-radius:7px">MARKETING <span>OS</span></div><div class="nav" id="nav"></div></nav>
  <div id="main"><div id="demo"><b>Demo Mode.</b> Works offline on this device. Output is sample data: nothing is published, no ad money is spent, no account is connected.</div><div id="view"></div></div>
  <nav id="bot"></nav>
@@ -76,7 +76,8 @@ function buildNav(){
  $("#bot").innerHTML=BOT.map(p=>`<a data-p="${p[0]}" href="#">${p[1]}</a>`).join("");
  document.querySelectorAll("[data-p]").forEach(a=>a.onclick=e=>{e.preventDefault();if(a.dataset.p==="more"){$("#side").classList.add("open");return}go(a.dataset.p)})}
 $("#menu").onclick=()=>$("#side").classList.toggle("open");
-function go(p){PAGE=p;$("#side").classList.remove("open");document.querySelectorAll("[data-p]").forEach(a=>a.classList.toggle("on",a.dataset.p===p));
+async function refreshBanner(){try{const a=await api("/ai");const on=a.enabled;$("#mode_badge").textContent=on?"AI":"DEMO";$("#demo").innerHTML=on?"<b>AI mode (Gemini).</b> Drafts are written by AI: review before use. Posting and ads are still simulated, nothing is published or spent.":"<b>Demo Mode.</b> Works offline on this device. Output is sample data: nothing is published, no ad money is spent. Turn on real AI in Settings."}catch(e){}}
+function go(p){refreshBanner();PAGE=p;$("#side").classList.remove("open");document.querySelectorAll("[data-p]").forEach(a=>a.classList.toggle("on",a.dataset.p===p));
  clearInterval(TIMER);render();if(["dashboard","approvals","team","research","content","creative","social"].includes(p))TIMER=setInterval(render,4000);window.scrollTo(0,0)}
 async function boot(){buildNav();go(PAGE);window.MOS.start()}
 function render(){const f=R[PAGE];if(f)f().catch(e=>{$("#view").innerHTML=`<div class="card err">${esc(e.message)}</div>`})}
@@ -133,9 +134,13 @@ integrations:async()=>{const l=await api("/integrations");$("#view").innerHTML=`
 reports:async()=>{if(!$("#rp")){$("#view").innerHTML=`<h2>Reports</h2><div class="row" style="margin-bottom:10px"><button class="btn" onclick="rep('daily')">Daily</button><button class="btn" onclick="rep('weekly')">Weekly</button><button class="btn" onclick="rep('monthly')">Monthly</button></div><pre id="rp">Choose a report type.</pre><h3>Activity log</h3><pre id="lg"></pre>`}
  const l=await api("/logs");$("#lg").textContent=l.map(x=>x.ts+"  "+x.msg).join("\n")||"No activity yet."},
 settings:async()=>{if($("#b_n"))return;const m=await api("/me"),b=m.business;
- $("#view").innerHTML=`<h2>Settings</h2><div class="card"><h3>Business profile</h3><p class="mu">Your agents use this in every result. Data is stored on this device only.</p>
+ $("#view").innerHTML=`<h2>Settings</h2><div class="card"><h3>AI Connection (Gemini)</h3><p class="mu" id="ai_st">Checking...</p>
+ <input id="ai_key" type="password" placeholder="Paste your Gemini API key" autocomplete="off">
+ <div class="row"><button class="btn" id="ai_save" onclick="aiSave()">Save key and test</button><button class="btn g" id="ai_tg" onclick="aiToggle()">Turn on</button><button class="btn g" onclick="aiClear()">Remove key</button></div>
+ <p class="mu" style="margin-top:10px">Get a free key from Google AI Studio (aistudio.google.com, "Get API key"). The key is stored only on this device and is sent only to Google. Anyone who can open this app on your phone could use it, so never share the phone profile. Free keys have rate limits, so long projects may pause and retry.</p></div>
+ <div class="card"><h3>Business profile</h3><p class="mu">Your agents use this in every result. Data is stored on this device only.</p>
  <input id="b_n" placeholder="Business name" value="${esc(b.name)}"><input id="b_i" placeholder="Industry" value="${esc(b.industry)}"><input id="b_c" placeholder="City" value="${esc(b.city)}"><input id="b_t" placeholder="Brand tone" value="${esc(b.tone)}"><input id="b_a" placeholder="Target audience" value="${esc(b.audience)}"><input id="b_co" placeholder="Brand colors" value="${esc(b.colors)}">
- <button class="btn" onclick="saveBiz()">Save profile</button></div><button class="btn g" id="erase" onclick="eraseData()">Erase all data on this device</button>`}
+ <button class="btn" onclick="saveBiz()">Save profile</button></div><button class="btn g" id="erase" onclick="eraseData()">Erase all data on this device</button>`;aiRefresh()}
 };
 const EX=["Create a 30-day Instagram marketing strategy for my business, write content, design creatives, schedule approved posts and generate a weekly report.","Make Reels scripts and a Meta Ads campaign plan with a budget, then prepare the weekly report.","Manage my enquiries, prepare replies to comments and messages, and organise my leads."];
 function ex1(i){$("#cmd").value=EX[i]}
@@ -147,6 +152,11 @@ async function addAuto(){try{await api("/automations","POST",{name:$("#au_n").va
 async function togAuto(id){await api(`/automations/${id}/toggle`,"POST");render()}
 async function runAuto(id){await api(`/automations/${id}/run`,"POST");go("command")}
 async function rep(p){const r=await api("/report?period="+p);$("#rp").textContent=r.text}
+let AIST=null;
+async function aiRefresh(){try{AIST=await api("/ai");const a=AIST;$("#ai_st").textContent=a.enabled?"Connected. AI is ON using "+a.model+" (key "+a.masked+").":(a.has_key?(a.verified?"Key saved ("+a.masked+") and tested. AI is OFF (demo mode).":"Key saved ("+a.masked+") but not tested yet."):"No key yet. The app is in Demo Mode.");$("#ai_tg").textContent=a.enabled?"Turn off":"Turn on";refreshBanner()}catch(e){}}
+async function aiSave(){const k=$("#ai_key").value.trim();try{const b=$("#ai_save");b.textContent="Testing...";if(k)await api("/ai","PUT",{key:k});const r=await api("/ai/test","POST");$("#ai_key").value="";toast("Connected to Gemini ("+r.model+"). AI is ON.")}catch(e){toast(e.message)}$("#ai_save").textContent="Save key and test";aiRefresh()}
+async function aiToggle(){try{await api("/ai","PUT",{enabled:!(AIST&&AIST.enabled)})}catch(e){toast(e.message)}aiRefresh()}
+async function aiClear(){await api("/ai","PUT",{clear:true});toast("Key removed.");aiRefresh()}
 function eraseData(){const b=$("#erase");if(!b.dataset.s){b.dataset.s=1;b.textContent="Tap again to erase everything";setTimeout(()=>{b.dataset.s="";b.textContent="Erase all data on this device"},4000);return}window.MOS.reset();location.reload()}
 async function saveBiz(){try{await api("/business","PUT",{name:$("#b_n").value,industry:$("#b_i").value,city:$("#b_c").value,tone:$("#b_t").value,audience:$("#b_a").value,colors:$("#b_co").value});toast("Profile saved.")}catch(e){toast(e.message)}}
 boot();
