@@ -120,7 +120,11 @@ ads:async()=>{if(!$("#ad_obj")){$("#view").innerHTML=`<h2>Advertisement Cloud</h
  const ts=await api("/tasks?agents=ads");$("#adl").innerHTML=ts.map(t=>taskCard(t)).join("")},
 leads:async()=>{const ls=await api("/leads");
  if(!$("#l_name")){$("#view").innerHTML=`<h2>Leads & CRM</h2><div class="card"><input id="l_name" placeholder="Name"><input id="l_con" placeholder="Phone or email"><input id="l_src" placeholder="Source (Instagram, referral...)"><input id="l_fu" type="date"><textarea id="l_no" placeholder="Notes"></textarea>
- <label class="mu"><input type="checkbox" id="l_co" style="width:auto"> This person agreed to be contacted (consent)</label><div class="err" id="lerr"></div><button class="btn" onclick="addLead()">Add lead</button></div><div id="ll"></div>`}
+ <label class="mu"><input type="checkbox" id="l_co" style="width:auto"> This person agreed to be contacted (consent)</label><div class="err" id="lerr"></div><button class="btn" onclick="addLead()">Add lead</button></div><div class="card"><h3>Import leads from WhatsApp</h3><p class="mu">Paste your lead names, one per line. Example: Ravi Kumar 2BHK Rent. You can also write: Name | Phone | Note. The name and the "2BHK Rent" part are separated for you.</p>
+ <textarea id="im_t" placeholder="Kanchan Sharma 2BHK Rent&#10;Dharmendra 2BHK Rent"></textarea>
+ <label class="mu"><input type="checkbox" id="im_c" style="width:auto"> These people contacted me or agreed to be contacted (consent)</label>
+ <div class="err" id="imerr" style="color:var(--tx)"></div><button class="btn" onclick="importLeads()">Import leads</button></div>
+ <div id="ll"></div>`}
  $("#ll").innerHTML=ls.map(l=>`<div class="card"><b>${esc(l.name)}</b> <span class="mu">${esc(l.contact)} | ${esc(l.source)} ${l.followup?"| follow up "+esc(l.followup):""}</span><div>${esc(l.notes)}</div>
  <select onchange="setStage(${l.id},this.value)">${STAGES.map(s=>`<option ${s===l.stage?"selected":""}>${s}</option>`).join("")}</select></div>`).join("")||`<div class="card">No leads yet. Add your first lead above.</div>`},
 analytics:async()=>{const a=await api("/analytics");const m=Math.max(...a.series.reach);
@@ -147,6 +151,7 @@ function ex1(i){$("#cmd").value=EX[i]}
 async function runCmd(){try{$("#cerr").textContent="";await api("/command","POST",{text:$("#cmd").value});$("#cmd").value="";render()}catch(e){$("#cerr").textContent=e.message}}
 async function planAd(){try{await api("/ads/plan","POST",{platform:$("#ad_pl").value,objective:$("#ad_obj").value,audience:$("#ad_au").value,budget:$("#ad_bu").value,daily:$("#ad_da").value});$("#aderr").textContent="Plan created. Approve it in Approval Center.";render()}catch(e){$("#aderr").textContent=e.message}}
 async function addLead(){try{await api("/leads","POST",{name:$("#l_name").value,contact:$("#l_con").value,source:$("#l_src").value,followup:$("#l_fu").value,notes:$("#l_no").value,consent:$("#l_co").checked});["l_name","l_con","l_src","l_fu","l_no"].forEach(i=>$("#"+i).value="");$("#l_co").checked=false;$("#lerr").textContent="";render()}catch(e){$("#lerr").textContent=e.message}}
+async function importLeads(){try{const r=await api("/leads/import","POST",{text:$("#im_t").value,consent:$("#im_c").checked,source:"WhatsApp"});$("#imerr").textContent="Added "+r.added+" lead(s)."+(r.skipped.length?" Skipped: "+r.skipped.join("; "):"");if(r.added){$("#im_t").value=""}render()}catch(e){$("#imerr").textContent=e.message}}
 async function setStage(id,s){try{await api("/leads/"+id,"PUT",{stage:s})}catch(e){toast(e.message)}}
 async function addAuto(){try{await api("/automations","POST",{name:$("#au_n").value,schedule:$("#au_s").value,command:$("#au_c").value});$("#au_n").value="";$("#au_c").value="";$("#auerr").textContent="";render()}catch(e){$("#auerr").textContent=e.message}}
 async function togAuto(id){await api(`/automations/${id}/toggle`,"POST");render()}

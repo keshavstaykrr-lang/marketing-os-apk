@@ -244,7 +244,7 @@
   async function api(path, method, body) {
     method = method || "GET"; body = body || {};
     const [p, qs] = path.split("?"), q = new URLSearchParams(qs || ""); let m;
-    if (method === "GET" && p === "/api/health") return { ok: true, mode: "DEMO", version: "3.0.0" };
+    if (method === "GET" && p === "/api/health") return { ok: true, mode: "DEMO", version: "3.2.0" };
     if (method === "GET" && p === "/api/me") return { user: { name: "You", email: "Stored on this device" }, business: clone(DB.biz), mode: "DEMO" };
     if (method === "PUT" && p === "/api/business") { ["name", "industry", "city", "tone", "audience", "colors"].forEach(k => DB.biz[k] = body[k] || ""); log("Business profile updated"); save(); return { ok: true }; }
     if (method === "GET" && p === "/api/agents") return AGENTS.map(a => { const counts = {}; DB.tasks.filter(t => t.agent === a[0]).forEach(t => counts[t.status] = (counts[t.status] || 0) + 1); return { id: a[0], name: a[1], about: a[2], counts }; });
@@ -268,6 +268,29 @@
       if (!body.consent) fail("Confirm the person agreed to be contacted (consent).");
       DB.leads.push({ id: nid(), name: body.name.trim(), contact: body.contact || "", source: body.source || "", stage: "New", notes: body.notes || "", followup: body.followup || "", consent: 1, created: now() });
       log("Lead added: " + body.name); save(); return { ok: true };
+    }
+    if (method === "POST" && p === "/api/leads/import") {
+      if (!body.consent) fail("Tick the box to confirm these people contacted you or agreed to be contacted.");
+      const lines = String(body.text || "").split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+      if (!lines.length) fail("Paste at least one line first.");
+      let added = 0; const skipped = [];
+      for (let raw of lines) {
+        let line = raw.replace(/^[\s\-*•\d.)]+(?=\D)/, "").trim(), name = "", contact = "", notes = "";
+        if (line.includes("|")) { const parts = line.split("|").map(x => x.trim()); name = parts[0]; contact = parts[1] || ""; notes = parts.slice(2).join(" | "); }
+        else {
+          const ph = line.match(/(\+?\d[\d\s-]{7,}\d)(?!\s?BHK)/i); if (ph) { contact = ph[1].trim(); line = line.replace(ph[1], " ").replace(/\s+/g, " ").trim(); }
+          const m = line.match(/^(.*?)\s+(\d\s?BHK\b.*)$/i);
+          if (m) { name = m[1].trim(); notes = m[2].trim(); } else name = line;
+        }
+        name = name.replace(/[,:;-]+$/, "").trim();
+        if (!name) { skipped.push(raw + " (no name)"); continue; }
+        const key = (name + "|" + notes).toLowerCase();
+        if (DB.leads.some(l => (l.name + "|" + l.notes).toLowerCase() === key)) { skipped.push(name + (notes ? " - " + notes : "") + " (already added)"); continue; }
+        DB.leads.push({ id: nid(), name, contact, source: body.source || "WhatsApp", stage: "New", notes, followup: "", consent: 1, created: now() });
+        added++;
+      }
+      log("Leads imported: " + added); save();
+      return { added, skipped };
     }
     if (method === "PUT" && (m = p.match(/^\/api\/leads\/(\d+)$/))) { if (!STAGES.includes(body.stage)) fail("Unknown stage."); const l = DB.leads.find(x => x.id === +m[1]); if (l) l.stage = body.stage; save(); return { ok: true }; }
     if (method === "GET" && p === "/api/analytics") return analytics();
