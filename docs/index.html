@@ -64,7 +64,7 @@ details summary{cursor:pointer;color:var(--bl)}
 const PAGES=[["dashboard","Dashboard"],["command","AI Command Center"],["team","My AI Team"],["research","Research Hub"],["content","Content Studio"],["creative","Creative Studio"],["social","Social Media Manager"],["ads","Advertisement Cloud"],["leads","Leads & CRM"],["analytics","Analytics"],["automation","Automation Center"],["approvals","Approval Center"],["integrations","Integration Hub"],["reports","Reports"],["settings","Settings"]];
 const BOT=[["dashboard","Home"],["command","Command"],["approvals","Approvals"],["leads","Leads"],["more","More"]];
 const STAGES=["New","Contacted","Interested","Qualified","Negotiation","Converted","Lost"];
-let PAGE="dashboard",TIMER=null;
+let PAGE="dashboard",TIMER=null,LEADS=[];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,method="GET",body){return window.MOS.api("/api"+path,method,body)}
@@ -118,15 +118,19 @@ ads:async()=>{if(!$("#ad_obj")){$("#view").innerHTML=`<h2>Advertisement Cloud</h
  <input id="ad_au" placeholder="Target audience (e.g. families in Pune, 28-45)"><input id="ad_bu" placeholder="Total budget (e.g. 10000)"><input id="ad_da" placeholder="Daily spending limit (e.g. 500)">
  <button class="btn" onclick="planAd()">Create ad plan</button><div class="err" id="aderr"></div></div><div id="adl"></div>`}
  const ts=await api("/tasks?agents=ads");$("#adl").innerHTML=ts.map(t=>taskCard(t)).join("")},
-leads:async()=>{const ls=await api("/leads");
- if(!$("#l_name")){$("#view").innerHTML=`<h2>Leads & CRM</h2><div class="card"><input id="l_name" placeholder="Name"><input id="l_con" placeholder="Phone or email"><input id="l_src" placeholder="Source (Instagram, referral...)"><input id="l_fu" type="date"><textarea id="l_no" placeholder="Notes"></textarea>
- <label class="mu"><input type="checkbox" id="l_co" style="width:auto"> This person agreed to be contacted (consent)</label><div class="err" id="lerr"></div><button class="btn" onclick="addLead()">Add lead</button></div><div class="card"><h3>Import leads from WhatsApp</h3><p class="mu">Paste your lead names, one per line. Example: Ravi Kumar 2BHK Rent. You can also write: Name | Phone | Note. The name and the "2BHK Rent" part are separated for you.</p>
+leads:async()=>{LEADS=await api("/leads");
+ if(!$("#l_q")){$("#view").innerHTML=`<h2>Leads & CRM</h2>
+ <div class="card"><div class="row" style="margin-bottom:8px"><input id="l_q" placeholder="Search name, number, requirement..." oninput="drawLeads()" style="flex:1;min-width:160px;margin:0"><button class="btn sm" onclick="drawLeads()">Search</button><button class="btn sm g" onclick="clearQ()">Clear</button></div>
+ <select id="l_f" onchange="drawLeads()" style="margin:0"><option value="">All stages</option>${STAGES.map(s=>`<option>${s}</option>`).join("")}</select></div>
+ <div class="card"><button class="btn" onclick="analyse()">Analyse my leads</button><pre id="an" style="display:none"></pre></div>
+ <div id="ll"></div>
+ <details class="card"><summary>Add one lead</summary><div style="margin-top:10px"><input id="l_name" placeholder="Name"><input id="l_con" placeholder="Phone or email"><input id="l_src" placeholder="Source (Instagram, referral...)"><input id="l_fu" type="date"><textarea id="l_no" placeholder="Notes / requirement"></textarea>
+ <label class="mu"><input type="checkbox" id="l_co" style="width:auto"> This person agreed to be contacted (consent)</label><div class="err" id="lerr"></div><button class="btn" onclick="addLead()">Add lead</button></div></details>
+ <details class="card"><summary>Import leads from WhatsApp</summary><div style="margin-top:10px"><p class="mu">Paste lead names, one per line. Example: Ravi Kumar 2BHK Rent. You can also write: Name | Phone | Note.</p>
  <textarea id="im_t" placeholder="Kanchan Sharma 2BHK Rent&#10;Dharmendra 2BHK Rent"></textarea>
  <label class="mu"><input type="checkbox" id="im_c" style="width:auto"> These people contacted me or agreed to be contacted (consent)</label>
- <div class="err" id="imerr" style="color:var(--tx)"></div><button class="btn" onclick="importLeads()">Import leads</button></div>
- <div id="ll"></div>`}
- $("#ll").innerHTML=ls.map(l=>`<div class="card"><b>${esc(l.name)}</b> <span class="mu">${esc(l.contact)} | ${esc(l.source)} ${l.followup?"| follow up "+esc(l.followup):""}</span><div>${esc(l.notes)}</div>
- <select onchange="setStage(${l.id},this.value)">${STAGES.map(s=>`<option ${s===l.stage?"selected":""}>${s}</option>`).join("")}</select></div>`).join("")||`<div class="card">No leads yet. Add your first lead above.</div>`},
+ <div class="err" id="imerr" style="color:var(--tx)"></div><button class="btn" onclick="importLeads()">Import leads</button></div></details>`}
+ drawLeads()},
 analytics:async()=>{const a=await api("/analytics");const m=Math.max(...a.series.reach);
  $("#view").innerHTML=`<h2>Analytics</h2><div class="card" style="border-color:var(--wa)"><b>${esc(a.label)}</b></div><div class="grid">`+Object.entries(a.totals).map(([k,v])=>`<div class="card"><div class="mu">${esc(k)}</div><div class="big">${esc(v)}</div></div>`).join("")+`</div>
  <div class="card"><b>Reach, last 7 days (sample)</b><div class="bars">${a.series.reach.map(v=>`<div style="height:${Math.round(v/m*100)}%" title="${v}"></div>`).join("")}</div></div>`},
@@ -152,7 +156,21 @@ async function runCmd(){try{$("#cerr").textContent="";await api("/command","POST
 async function planAd(){try{await api("/ads/plan","POST",{platform:$("#ad_pl").value,objective:$("#ad_obj").value,audience:$("#ad_au").value,budget:$("#ad_bu").value,daily:$("#ad_da").value});$("#aderr").textContent="Plan created. Approve it in Approval Center.";render()}catch(e){$("#aderr").textContent=e.message}}
 async function addLead(){try{await api("/leads","POST",{name:$("#l_name").value,contact:$("#l_con").value,source:$("#l_src").value,followup:$("#l_fu").value,notes:$("#l_no").value,consent:$("#l_co").checked});["l_name","l_con","l_src","l_fu","l_no"].forEach(i=>$("#"+i).value="");$("#l_co").checked=false;$("#lerr").textContent="";render()}catch(e){$("#lerr").textContent=e.message}}
 async function importLeads(){try{const r=await api("/leads/import","POST",{text:$("#im_t").value,consent:$("#im_c").checked,source:"WhatsApp"});$("#imerr").textContent="Added "+r.added+" lead(s)."+(r.skipped.length?" Skipped: "+r.skipped.join("; "):"");if(r.added){$("#im_t").value=""}render()}catch(e){$("#imerr").textContent=e.message}}
-async function setStage(id,s){try{await api("/leads/"+id,"PUT",{stage:s})}catch(e){toast(e.message)}}
+async function setStage(id,s){try{await api("/leads/"+id,"PUT",{stage:s});const l=LEADS.find(x=>x.id===id);if(l)l.stage=s}catch(e){toast(e.message)}}
+function clearQ(){$("#l_q").value="";$("#l_f").value="";drawLeads()}
+function leadCard(l){return `<div class="card"><div class="row"><b>${esc(l.name)}</b><span class="badge">${esc(l.source)}</span></div><div class="mu">${esc(l.notes||"No requirement noted")}</div>
+<input id="ph_${l.id}" placeholder="Phone number (e.g. 98XXXXXXXX)" value="${esc(l.contact)}" onchange="saveLead(${l.id})" inputmode="tel" style="margin-top:8px">
+<div class="row"><select onchange="setStage(${l.id},this.value)" style="width:auto;margin:0">${STAGES.map(s=>`<option ${s===l.stage?"selected":""}>${s}</option>`).join("")}</select><button class="btn sm g" onclick="draft(${l.id})">Draft message</button><button class="btn sm ok" onclick="openWA(${l.id})">WhatsApp</button></div><div id="dr_${l.id}"></div></div>`}
+function drawLeads(){const q=($("#l_q")?$("#l_q").value:"").toLowerCase().trim(),f=$("#l_f")?$("#l_f").value:"";
+ const a=LEADS.filter(l=>(!f||l.stage===f)&&(!q||[l.name,l.contact,l.notes,l.source,l.stage].join(" ").toLowerCase().includes(q)));
+ $("#ll").innerHTML=(LEADS.length?`<p class="mu">Showing ${a.length} of ${LEADS.length} leads</p>`:"")+(a.map(leadCard).join("")||`<div class="card">${LEADS.length?"No lead matches your search.":"No leads yet. Import or add your first lead below."}</div>`)}
+async function saveLead(id){try{const v=$("#ph_"+id).value;await api("/leads/"+id,"PUT",{contact:v});const l=LEADS.find(x=>x.id===id);if(l)l.contact=v.trim();toast("Number saved.")}catch(e){toast(e.message)}}
+async function analyse(){const b=$("#an");b.style.display="block";b.textContent="Analysing...";try{b.textContent=(await api("/leads/analyse","POST")).text}catch(e){b.textContent=e.message}}
+async function draft(id){const box=$("#dr_"+id);box.innerHTML='<p class="mu">Writing...</p>';try{const r=await api("/leads/"+id+"/draft","POST");box.innerHTML=`<textarea id="dt_${id}" style="margin-top:8px">${esc(r.text)}</textarea>${r.warn?`<p class="mu">${esc(r.warn)}</p>`:""}<p class="mu">Check the message, then tap WhatsApp. You press Send yourself.</p>`}catch(e){box.innerHTML="";toast(e.message)}}
+function openWA(id){const l=LEADS.find(x=>x.id===id)||{},ta=$("#dt_"+id),ph=$("#ph_"+id);const text=ta?ta.value:"";let num=String(ph?ph.value:(l.contact||"")).replace(/\D/g,"");if(num.length===10)num="91"+num;else if(num.length===11&&num[0]==="0")num="91"+num.slice(1);
+ if(!num)toast("No number saved. WhatsApp will open and you can choose the contact.");
+ window.location.href="https://wa.me/"+num+(text?"?text="+encodeURIComponent(text):"")}
+
 async function addAuto(){try{await api("/automations","POST",{name:$("#au_n").value,schedule:$("#au_s").value,command:$("#au_c").value});$("#au_n").value="";$("#au_c").value="";$("#auerr").textContent="";render()}catch(e){$("#auerr").textContent=e.message}}
 async function togAuto(id){await api(`/automations/${id}/toggle`,"POST");render()}
 async function runAuto(id){await api(`/automations/${id}/run`,"POST");go("command")}

@@ -241,10 +241,61 @@
     return L.join("\n");
   }
 
+  // ---------- leads: analyse + WhatsApp message drafts ----------
+  function analyseLeads() {
+    const L = DB.leads; if (!L.length) return "No leads yet. Import or add leads first.";
+    const by = {}; STAGES.forEach(x => by[x] = 0); L.forEach(l => by[l.stage] = (by[l.stage] || 0) + 1);
+    const need = {}; L.forEach(l => { const k = (l.notes || "No requirement noted").trim(); need[k] = (need[k] || 0) + 1; });
+    const noPhone = L.filter(l => !l.contact), noFu = L.filter(l => !l.followup), fresh = L.filter(l => l.stage === "New");
+    const out = ["LEAD ANALYSIS (calculated from your saved leads)", "", "Total leads: " + L.length, "", "By stage:"];
+    STAGES.forEach(x => { if (by[x]) out.push("- " + x + ": " + by[x]); });
+    out.push("", "By requirement:");
+    Object.entries(need).sort((a, b) => b[1] - a[1]).forEach(([k, v]) => out.push("- " + k + ": " + v));
+    out.push("", "Needs attention:");
+    out.push("- Not contacted yet (stage New): " + fresh.length + (fresh.length ? " -> " + fresh.slice(0, 8).map(l => l.name).join(", ") : ""));
+    out.push("- No phone number saved: " + noPhone.length);
+    out.push("- No follow-up date: " + noFu.length);
+    out.push("", "Suggested next steps:");
+    if (fresh.length) out.push("1. Message the " + fresh.length + " new lead(s) today. Use 'Draft message' on each card.");
+    if (noPhone.length) out.push("2. Save phone numbers for " + noPhone.length + " lead(s) so WhatsApp opens their chat directly.");
+    out.push("3. Ask every lead for budget, preferred area and move-in date, then move them to Qualified.");
+    out.push("4. Review leads stuck in Contacted for more than 2-3 days and follow up once.");
+    return out.join("\n");
+  }
+  function firstName(n) { return String(n || "").trim().split(/\s+/)[0] || "there"; }
+  function templateDraft(l) {
+    const b = DB.biz, need = (l.notes || "").trim() || "your requirement";
+    return "Hello " + firstName(l.name) + ", this is " + (b.name || "our team") + (b.city ? " (" + b.city + ")" : "") + ". Thank you for your enquiry about " + need + ". To show you the best options, could you please share your budget, preferred area and when you want to move in? Happy to arrange a visit.";
+  }
+  async function draftLead(l) {
+    const t = templateDraft(l);
+    if (!aiOn()) return { text: t };
+    try {
+      const w = lastAI + CFG.pace - Date.now(); if (w > 0) await sleep(w); lastAI = Date.now();
+      const b = DB.biz;
+      const r = await callGemini(S().model,
+        "You write short WhatsApp messages for a small business (" + b.name + ", " + b.industry + ", " + (b.city || "India") + "). Tone: " + b.tone + ". Rules: maximum 60 words, friendly and simple, ask for budget, preferred area and move-in date, never invent properties, prices or promises, no emojis spam, no links.",
+        "Write one WhatsApp message to a lead named " + firstName(l.name) + ". Their enquiry: " + ((l.notes || "").trim() || "not specified") + ". Sign off with the business name.", 1024);
+      if (!r.text) throw new Error("empty");
+      return { text: r.text };
+    } catch (e) { return { text: t, warn: "AI was not available (" + String(e.message).slice(0, 80) + "). Showing the standard message instead." }; }
+  }
+  async function analyseWithAI(base) {
+    if (!aiOn()) return base + "\n\n(Turn on Gemini in Settings to also get AI advice.)";
+    try {
+      const L = DB.leads, by = {}, need = {};
+      L.forEach(l => { by[l.stage] = (by[l.stage] || 0) + 1; const k = (l.notes || "none").trim(); need[k] = (need[k] || 0) + 1; });
+      const w = lastAI + CFG.pace - Date.now(); if (w > 0) await sleep(w); lastAI = Date.now();
+      const r = await callGemini(S().model, "You are a practical sales coach for a small real-estate business. Be concise (under 200 words), use short bullets, no invented facts.",
+        "Lead summary (no personal details): total " + L.length + "; stages " + JSON.stringify(by) + "; requirements " + JSON.stringify(need) + "; leads without phone " + L.filter(l => !l.contact).length + ". Give the 5 most useful actions for the next 3 days.", 2048);
+      return base + "\n\nAI ADVICE (Gemini, uses only counts, no names or numbers):\n" + (r.text || "(empty answer)");
+    } catch (e) { return base + "\n\n(AI advice failed: " + String(e.message).slice(0, 100) + ")"; }
+  }
+
   async function api(path, method, body) {
     method = method || "GET"; body = body || {};
     const [p, qs] = path.split("?"), q = new URLSearchParams(qs || ""); let m;
-    if (method === "GET" && p === "/api/health") return { ok: true, mode: "DEMO", version: "3.2.0" };
+    if (method === "GET" && p === "/api/health") return { ok: true, mode: "DEMO", version: "3.3.0" };
     if (method === "GET" && p === "/api/me") return { user: { name: "You", email: "Stored on this device" }, business: clone(DB.biz), mode: "DEMO" };
     if (method === "PUT" && p === "/api/business") { ["name", "industry", "city", "tone", "audience", "colors"].forEach(k => DB.biz[k] = body[k] || ""); log("Business profile updated"); save(); return { ok: true }; }
     if (method === "GET" && p === "/api/agents") return AGENTS.map(a => { const counts = {}; DB.tasks.filter(t => t.agent === a[0]).forEach(t => counts[t.status] = (counts[t.status] || 0) + 1); return { id: a[0], name: a[1], about: a[2], counts }; });
@@ -292,7 +343,16 @@
       log("Leads imported: " + added); save();
       return { added, skipped };
     }
-    if (method === "PUT" && (m = p.match(/^\/api\/leads\/(\d+)$/))) { if (!STAGES.includes(body.stage)) fail("Unknown stage."); const l = DB.leads.find(x => x.id === +m[1]); if (l) l.stage = body.stage; save(); return { ok: true }; }
+    if (method === "PUT" && (m = p.match(/^\/api\/leads\/(\d+)$/))) {
+      const l = DB.leads.find(x => x.id === +m[1]); if (!l) fail("Lead not found.");
+      if (body.stage !== undefined) { if (!STAGES.includes(body.stage)) fail("Unknown stage."); l.stage = body.stage; }
+      if (body.contact !== undefined) l.contact = String(body.contact).trim().slice(0, 40);
+      if (body.notes !== undefined) l.notes = String(body.notes).slice(0, 300);
+      if (body.followup !== undefined) l.followup = String(body.followup).slice(0, 20);
+      save(); return { ok: true };
+    }
+    if (method === "POST" && p === "/api/leads/analyse") return { text: await analyseWithAI(analyseLeads()) };
+    if (method === "POST" && (m = p.match(/^\/api\/leads\/(\d+)\/draft$/))) { const l = DB.leads.find(x => x.id === +m[1]); if (!l) fail("Lead not found."); return await draftLead(l); }
     if (method === "GET" && p === "/api/analytics") return analytics();
     if (method === "GET" && p === "/api/automations") return clone(DB.autos).reverse();
     if (method === "POST" && p === "/api/automations") { if (!(body.name && body.command)) fail("Enter a name and an instruction."); DB.autos.push({ id: nid(), name: body.name, schedule: body.schedule || "Weekly", command: body.command, enabled: 1, needs_approval: 1, last_run: "" }); save(); return { ok: true }; }
