@@ -31,7 +31,7 @@
   };
   const fresh = () => ({ v: 1, seed: Math.floor(Math.random() * 1e6) + 1, nid: 1,
     biz: { name: "My Business", industry: "Real estate", city: "", tone: "Friendly and professional", audience: "Local customers", colors: "#7c3aed,#3b82f6" },
-    projects: [], tasks: [], leads: [], autos: [], logs: [] });
+    projects: [], tasks: [], leads: [], autos: [], props: [], logs: [] });
   function load() { let d = null; try { d = JSON.parse(store.get()); } catch (e) {} return d && d.v ? d : fresh(); }
   let DB = load();
   const save = () => store.set(JSON.stringify(DB));
@@ -292,10 +292,48 @@
     } catch (e) { return base + "\n\n(AI advice failed: " + String(e.message).slice(0, 100) + ")"; }
   }
 
+  // ---------- properties, matching, today, backup ----------
+  const P = () => (DB.props = DB.props || []);
+  const pad = n => String(n).padStart(2, "0");
+  const dstr = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const todayStr = () => dstr(new Date());
+  const plusDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return dstr(d); };
+  const activeLead = l => !["Converted", "Lost"].includes(l.stage);
+  function parseNeed(notes) {
+    const t = String(notes || ""), b = t.match(/(\d)\s?BHK/i);
+    return { bhk: b ? +b[1] : 0, kind: /sale|buy|purchase/i.test(t) ? "Sale" : "Rent", text: t.toLowerCase() };
+  }
+  function matchScore(need, pr) {
+    if (pr.status !== "Available" || !need.bhk || +pr.bhk !== need.bhk || pr.kind !== need.kind) return 0;
+    let sc = 80; const a = String(pr.area || "").toLowerCase().trim();
+    if (a && need.text.includes(a)) sc += 20;
+    return sc;
+  }
+  const matchesForLead = l => { const n = parseNeed(l.notes); return P().map(pr => ({ pr, sc: matchScore(n, pr) })).filter(x => x.sc).sort((a, b) => b.sc - a.sc).map(x => Object.assign(clone(x.pr), { score: x.sc })); };
+  const leadsForProp = pr => DB.leads.filter(l => activeLead(l) && matchScore(parseNeed(l.notes), pr));
+  function propDraft(pr, l) {
+    const b = DB.biz;
+    return "Hello " + firstName(l.name) + ", we have a " + pr.bhk + "BHK " + (pr.kind === "Rent" ? "for rent" : "for sale") + (pr.area ? " in " + pr.area : "") +
+      (pr.price ? " at Rs. " + pr.price + (pr.kind === "Rent" ? " per month" : "") : "") + ". " + (pr.notes ? String(pr.notes).trim().replace(/\.$/, "") + ". " : "") +
+      "Would you like to see it? I can arrange a visit. - " + (b.name || "our team");
+  }
+  function backupText() {
+    const d = Object.assign({}, DB, { logs: [] }); delete d.ai;
+    return JSON.stringify({ app: "marketing-os", v: 1, saved: now(), data: d });
+  }
+  function restoreBackup(text) {
+    let d; try { d = JSON.parse(String(text || "").trim()); } catch (e) { fail("This is not a valid backup. Paste the complete backup text."); }
+    if (!d || d.app !== "marketing-os" || !d.data || !Array.isArray(d.data.leads)) fail("This is not a MARKETING OS backup.");
+    const keep = S(); DB = Object.assign(fresh(), d.data); DB.ai = keep; DB.logs = [];
+    const ids = [].concat(DB.projects, DB.tasks, DB.leads, DB.autos, DB.props || []).map(x => x.id || 0);
+    DB.nid = Math.max(DB.nid || 1, Math.max(0, ...ids) + 1); P(); save();
+    return { leads: DB.leads.length, props: DB.props.length, projects: DB.projects.length };
+  }
+
   async function api(path, method, body) {
     method = method || "GET"; body = body || {};
     const [p, qs] = path.split("?"), q = new URLSearchParams(qs || ""); let m;
-    if (method === "GET" && p === "/api/health") return { ok: true, mode: "DEMO", version: "3.3.0" };
+    if (method === "GET" && p === "/api/health") return { ok: true, mode: "DEMO", version: "4.0.0" };
     if (method === "GET" && p === "/api/me") return { user: { name: "You", email: "Stored on this device" }, business: clone(DB.biz), mode: "DEMO" };
     if (method === "PUT" && p === "/api/business") { ["name", "industry", "city", "tone", "audience", "colors"].forEach(k => DB.biz[k] = body[k] || ""); log("Business profile updated"); save(); return { ok: true }; }
     if (method === "GET" && p === "/api/agents") return AGENTS.map(a => { const counts = {}; DB.tasks.filter(t => t.agent === a[0]).forEach(t => counts[t.status] = (counts[t.status] || 0) + 1); return { id: a[0], name: a[1], about: a[2], counts }; });
@@ -351,6 +389,50 @@
       if (body.followup !== undefined) l.followup = String(body.followup).slice(0, 20);
       save(); return { ok: true };
     }
+    if (method === "GET" && p === "/api/props") return P().slice().sort((a, b) => b.id - a.id).map(pr => { const ls = leadsForProp(pr); return Object.assign(clone(pr), { interested: ls.slice(0, 6).map(l => l.name), interested_count: ls.length }); });
+    if (method === "POST" && p === "/api/props") {
+      const bhk = +body.bhk || 0, area = (body.area || "").trim(), kind = body.kind === "Sale" ? "Sale" : "Rent";
+      if (!bhk) fail("Choose the BHK (number of bedrooms).");
+      if (!area && !(body.title || "").trim()) fail("Enter the area or a title.");
+      P().push({ id: nid(), title: (body.title || "").trim() || (bhk + "BHK " + kind + (area ? " " + area : "")), area, bhk, kind, price: String(body.price || "").trim(), contact: (body.contact || "").trim(), notes: (body.notes || "").trim(), status: "Available", created: now() });
+      log("Property added"); save(); return { ok: true };
+    }
+    if (method === "PUT" && (m = p.match(/^\/api\/props\/(\d+)$/))) {
+      const pr = P().find(x => x.id === +m[1]); if (!pr) fail("Property not found.");
+      if (body.status !== undefined) { if (!["Available", "Rented", "Sold"].includes(body.status)) fail("Unknown status."); pr.status = body.status; }
+      ["price", "notes", "contact", "area"].forEach(k => { if (body[k] !== undefined) pr[k] = String(body[k]).trim(); });
+      save(); return { ok: true };
+    }
+    if (method === "POST" && (m = p.match(/^\/api\/props\/(\d+)\/delete$/))) { DB.props = P().filter(x => x.id !== +m[1]); save(); return { ok: true }; }
+    if (method === "POST" && (m = p.match(/^\/api\/props\/(\d+)\/draft$/))) {
+      const pr = P().find(x => x.id === +m[1]), l = DB.leads.find(x => x.id === +body.lead_id);
+      if (!pr || !l) fail("Property or lead not found."); return { text: propDraft(pr, l) };
+    }
+    if (method === "GET" && (m = p.match(/^\/api\/leads\/(\d+)\/matches$/))) { const l = DB.leads.find(x => x.id === +m[1]); if (!l) fail("Lead not found."); return matchesForLead(l); }
+    if (method === "POST" && (m = p.match(/^\/api\/leads\/(\d+)\/touch$/))) {
+      const l = DB.leads.find(x => x.id === +m[1]); if (!l) fail("Lead not found.");
+      l.last_contact = now(); if (l.stage === "New") l.stage = "Contacted"; if (!l.followup) l.followup = plusDays(2);
+      save(); return { stage: l.stage, followup: l.followup };
+    }
+    if (method === "POST" && (m = p.match(/^\/api\/leads\/(\d+)\/reply$/))) {
+      const l = DB.leads.find(x => x.id === +m[1]); if (!l) fail("Lead not found.");
+      if (!aiOn()) fail("Turn on Gemini in Settings to use the reply helper.");
+      const msg = String(body.message || "").trim(); if (msg.length < 2) fail("Paste what the customer wrote first.");
+      const w = lastAI + CFG.pace - Date.now(); if (w > 0) await sleep(w); lastAI = Date.now();
+      const b = DB.biz;
+      const r = await callGemini(S().model, "You reply on WhatsApp for a small business (" + b.name + ", " + b.industry + ", " + (b.city || "India") + "). Tone: " + b.tone + ". Rules: maximum 70 words, simple friendly language, answer what the customer asked, never invent properties, prices, availability or promises (if unsure, say you will confirm), ask one useful next question, no links.",
+        "Customer name: " + firstName(l.name) + ". Their enquiry: " + ((l.notes || "").trim() || "not specified") + ".\nCustomer wrote:\n\"" + msg.slice(0, 800) + "\"\nWrite the reply to send.", 1024);
+      if (!r.text) fail(r.blocked ? "The AI blocked this message." : "The AI returned an empty answer. Try again.");
+      return { text: r.text };
+    }
+    if (method === "GET" && p === "/api/today") {
+      const td = todayStr(), act = DB.leads.filter(activeLead);
+      const due = act.filter(l => l.followup && l.followup <= td).sort((a, b) => a.followup.localeCompare(b.followup));
+      const fresh = act.filter(l => l.stage === "New" && !due.includes(l));
+      return { date: td, due: clone(due), fresh: clone(fresh), approvals: DB.tasks.filter(t => t.status === "Waiting for Approval").length, props_available: P().filter(x => x.status === "Available").length };
+    }
+    if (method === "GET" && p === "/api/backup") return { text: backupText() };
+    if (method === "POST" && p === "/api/restore") return restoreBackup(body.text);
     if (method === "POST" && p === "/api/leads/analyse") return { text: await analyseWithAI(analyseLeads()) };
     if (method === "POST" && (m = p.match(/^\/api\/leads\/(\d+)\/draft$/))) { const l = DB.leads.find(x => x.id === +m[1]); if (!l) fail("Lead not found."); return await draftLead(l); }
     if (method === "GET" && p === "/api/analytics") return analytics();

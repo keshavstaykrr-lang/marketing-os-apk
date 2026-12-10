@@ -61,8 +61,8 @@ details summary{cursor:pointer;color:var(--bl)}
 
 <script src="engine.js"></script>
 <script>
-const PAGES=[["dashboard","Dashboard"],["command","AI Command Center"],["team","My AI Team"],["research","Research Hub"],["content","Content Studio"],["creative","Creative Studio"],["social","Social Media Manager"],["ads","Advertisement Cloud"],["leads","Leads & CRM"],["analytics","Analytics"],["automation","Automation Center"],["approvals","Approval Center"],["integrations","Integration Hub"],["reports","Reports"],["settings","Settings"]];
-const BOT=[["dashboard","Home"],["command","Command"],["approvals","Approvals"],["leads","Leads"],["more","More"]];
+const PAGES=[["dashboard","Dashboard"],["today","Today"],["props","Properties"],["command","AI Command Center"],["team","My AI Team"],["research","Research Hub"],["content","Content Studio"],["creative","Creative Studio"],["social","Social Media Manager"],["ads","Advertisement Cloud"],["leads","Leads & CRM"],["analytics","Analytics"],["automation","Automation Center"],["approvals","Approval Center"],["integrations","Integration Hub"],["reports","Reports"],["settings","Settings"]];
+const BOT=[["dashboard","Home"],["today","Today"],["leads","Leads"],["props","Properties"],["more","More"]];
 const STAGES=["New","Contacted","Interested","Qualified","Negotiation","Converted","Lost"];
 let PAGE="dashboard",TIMER=null,LEADS=[];
 const $=s=>document.querySelector(s);
@@ -93,13 +93,14 @@ function agentPage(title,agents,help){return async()=>{const ts=await api("/task
  $("#view").innerHTML=`<h2>${title}</h2><p class="mu">${help}</p>`+(ts.length?ts.map(t=>taskCard(t)).join(""):`<div class="card">Nothing here yet. Go to <a href="#" onclick="go('command');return false">AI Command Center</a> and give an instruction.</div>`)}}
 // ---- pages ----
 const R={
-dashboard:async()=>{const [ps,ts,ls]=await Promise.all([api("/projects"),api("/tasks"),api("/leads")]);
+dashboard:async()=>{const [ps,ts,ls,td]=await Promise.all([api("/projects"),api("/tasks"),api("/leads"),api("/today")]);
  const c=s=>ts.filter(t=>t.status===s).length;
  $("#view").innerHTML=`<h2>Dashboard</h2><div class="grid">
  <div class="card"><div class="mu">Projects</div><div class="big">${ps.length}</div></div>
  <div class="card"><div class="mu">Tasks completed</div><div class="big">${c("Completed")}</div></div>
  <div class="card"><div class="mu">Waiting for approval</div><div class="big" style="color:var(--wa)">${c("Waiting for Approval")}</div></div>
  <div class="card"><div class="mu">Leads</div><div class="big">${ls.length}</div></div></div>
+ <div class="card" style="border-color:var(--pu)"><b>Today</b><div class="mu">${td.due.length} follow-up(s) due, ${td.fresh.length} new lead(s) to contact, ${td.props_available} propert${td.props_available==1?"y":"ies"} available</div><div class="row" style="margin-top:8px"><button class="btn sm" onclick="go('today')">Open Today</button><button class="btn sm g" onclick="go('command')">AI Command Center</button><button class="btn sm g" onclick="go('approvals')">Approvals (${td.approvals})</button></div></div>
  <h3>Latest projects</h3>`+(ps.slice(0,3).map(projCard).join("")||`<div class="card">No projects yet. Open <a href="#" onclick="go('command');return false">AI Command Center</a> and type your first instruction.</div>`)},
 command:async()=>{
  if(!$("#cmd")){$("#view").innerHTML=`<h2>AI Command Center</h2><p class="mu">Tell your AI Marketing Manager what you want. It splits the work between agents.</p>
@@ -118,6 +119,16 @@ ads:async()=>{if(!$("#ad_obj")){$("#view").innerHTML=`<h2>Advertisement Cloud</h
  <input id="ad_au" placeholder="Target audience (e.g. families in Pune, 28-45)"><input id="ad_bu" placeholder="Total budget (e.g. 10000)"><input id="ad_da" placeholder="Daily spending limit (e.g. 500)">
  <button class="btn" onclick="planAd()">Create ad plan</button><div class="err" id="aderr"></div></div><div id="adl"></div>`}
  const ts=await api("/tasks?agents=ads");$("#adl").innerHTML=ts.map(t=>taskCard(t)).join("")},
+today:async()=>{const td=await api("/today");LEADS=td.due.concat(td.fresh);
+ $("#view").innerHTML=`<h2>Today</h2><p class="mu">${esc(td.date)}. Message these people first. Tapping WhatsApp marks the lead as Contacted and sets a follow-up for 2 days later.</p>
+ <h3>Follow-ups due (${td.due.length})</h3>`+(td.due.map(leadCard).join("")||`<div class="card">No follow-ups due. Nice.</div>`)+`<h3>New leads to contact (${td.fresh.length})</h3>`+(td.fresh.map(leadCard).join("")||`<div class="card">No new leads waiting.</div>`)},
+props:async()=>{const ps=await api("/props");
+ if(!$("#pr_a")){$("#view").innerHTML=`<h2>Properties</h2><p class="mu">Add your flats. The app matches them to leads by BHK and Rent/Sale (and area if the lead mentions it).</p>
+ <div id="prl"></div><details class="card"><summary>Add a property</summary><div style="margin-top:10px"><select id="pr_b"><option value="">BHK</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select><select id="pr_k"><option>Rent</option><option>Sale</option></select>
+ <input id="pr_a" placeholder="Area (e.g. Baner)"><input id="pr_p" placeholder="Price (rent per month or sale price)" inputmode="numeric"><input id="pr_c" placeholder="Owner name / number (private, for you)"><textarea id="pr_n" placeholder="Details shared with customers (furnishing, floor, parking...)"></textarea><div class="err" id="prerr"></div><button class="btn" onclick="addProp()">Save property</button></div></details>`}
+ $("#prl").innerHTML=ps.map(x=>`<div class="card"><div class="row"><b>${esc(x.title)}</b><span class="badge ${x.status==="Available"?"s-Completed":""}">${esc(x.status)}</span></div><div class="mu">${esc(x.kind)}${x.price?" | Rs. "+esc(x.price):""}${x.contact?" | "+esc(x.contact):""}</div>${x.notes?`<div>${esc(x.notes)}</div>`:""}
+ <div class="mu" style="margin-top:6px">Matching leads: ${x.interested_count}${x.interested_count?" ("+esc(x.interested.join(", "))+")":""}</div>
+ <div class="row" style="margin-top:8px"><select onchange="setProp(${x.id},this.value)" style="width:auto;margin:0">${["Available","Rented","Sold"].map(s=>`<option ${s===x.status?"selected":""}>${s}</option>`).join("")}</select><button class="btn sm g" onclick="delProp(${x.id})" id="dp_${x.id}">Delete</button></div></div>`).join("")||`<div class="card">No properties yet. Add your first one below.</div>`},
 leads:async()=>{LEADS=await api("/leads");
  if(!$("#l_q")){$("#view").innerHTML=`<h2>Leads & CRM</h2>
  <div class="card"><div class="row" style="margin-bottom:8px"><input id="l_q" placeholder="Search name, number, requirement..." oninput="drawLeads()" style="flex:1;min-width:160px;margin:0"><button class="btn sm" onclick="drawLeads()">Search</button><button class="btn sm g" onclick="clearQ()">Clear</button></div>
@@ -146,6 +157,9 @@ settings:async()=>{if($("#b_n"))return;const m=await api("/me"),b=m.business;
  <input id="ai_key" type="password" placeholder="Paste your Gemini API key" autocomplete="off">
  <div class="row"><button class="btn" id="ai_save" onclick="aiSave()">Save key and test</button><button class="btn g" id="ai_tg" onclick="aiToggle()">Turn on</button><button class="btn g" onclick="aiClear()">Remove key</button></div>
  <p class="mu" style="margin-top:10px">Get a free key from Google AI Studio (aistudio.google.com, "Get API key"). The key is stored only on this device and is sent only to Google. Anyone who can open this app on your phone could use it, so never share the phone profile. Free keys have rate limits, so long projects may pause and retry.</p></div>
+ <div class="card"><h3>Backup and restore</h3><p class="mu">Your data lives only on this phone. Make a backup now and then. It does not include your Gemini key.</p>
+ <textarea id="bk_t" placeholder="Backup text appears here. To restore, paste a backup here."></textarea>
+ <div class="row"><button class="btn" onclick="makeBackup()">Create backup</button><button class="btn g" id="bk_r" onclick="doRestore()">Restore from pasted backup</button></div></div>
  <div class="card"><h3>Business profile</h3><p class="mu">Your agents use this in every result. Data is stored on this device only.</p>
  <input id="b_n" placeholder="Business name" value="${esc(b.name)}"><input id="b_i" placeholder="Industry" value="${esc(b.industry)}"><input id="b_c" placeholder="City" value="${esc(b.city)}"><input id="b_t" placeholder="Brand tone" value="${esc(b.tone)}"><input id="b_a" placeholder="Target audience" value="${esc(b.audience)}"><input id="b_co" placeholder="Brand colors" value="${esc(b.colors)}">
  <button class="btn" onclick="saveBiz()">Save profile</button></div><button class="btn g" id="erase" onclick="eraseData()">Erase all data on this device</button>`;aiRefresh()}
@@ -157,10 +171,21 @@ async function planAd(){try{await api("/ads/plan","POST",{platform:$("#ad_pl").v
 async function addLead(){try{await api("/leads","POST",{name:$("#l_name").value,contact:$("#l_con").value,source:$("#l_src").value,followup:$("#l_fu").value,notes:$("#l_no").value,consent:$("#l_co").checked});["l_name","l_con","l_src","l_fu","l_no"].forEach(i=>$("#"+i).value="");$("#l_co").checked=false;$("#lerr").textContent="";render()}catch(e){$("#lerr").textContent=e.message}}
 async function importLeads(){try{const r=await api("/leads/import","POST",{text:$("#im_t").value,consent:$("#im_c").checked,source:"WhatsApp"});$("#imerr").textContent="Added "+r.added+" lead(s)."+(r.skipped.length?" Skipped: "+r.skipped.join("; "):"");if(r.added){$("#im_t").value=""}render()}catch(e){$("#imerr").textContent=e.message}}
 async function setStage(id,s){try{await api("/leads/"+id,"PUT",{stage:s});const l=LEADS.find(x=>x.id===id);if(l)l.stage=s}catch(e){toast(e.message)}}
+async function saveFu(id,v){try{await api("/leads/"+id,"PUT",{followup:v});const l=LEADS.find(x=>x.id===id);if(l)l.followup=v;toast(v?"Follow-up date saved.":"Follow-up date cleared.")}catch(e){toast(e.message)}}
+async function matches(id){const box=$("#dr_"+id);box.innerHTML='<p class="mu">Looking...</p>';try{const m=await api("/leads/"+id+"/matches");box.innerHTML=m.length?m.map(x=>`<div class="card" style="background:var(--card2)"><b>${esc(x.title)}</b><div class="mu">${esc(x.kind)}${x.price?" | Rs. "+esc(x.price):""}</div><button class="btn sm" onclick="useProp(${id},${x.id})">Write message with this flat</button></div>`).join(""):'<p class="mu">No available flat matches this lead yet. Add flats in Properties (the lead needs a BHK in the requirement, like 2BHK Rent).</p>'}catch(e){box.innerHTML="";toast(e.message)}}
+async function useProp(id,pid){try{const r=await api("/props/"+pid+"/draft","POST",{lead_id:id});$("#dr_"+id).innerHTML=`<textarea id="dt_${id}" style="margin-top:8px">${esc(r.text)}</textarea><p class="mu">Check the details, then tap WhatsApp.</p>`}catch(e){toast(e.message)}}
+function replyHelper(id){$("#dr_"+id).innerHTML=`<textarea id="rm_${id}" placeholder="Paste what the customer wrote on WhatsApp" style="margin-top:8px"></textarea><button class="btn sm" onclick="suggest(${id})">Suggest reply</button><p class="mu">Needs Gemini on. The pasted text and the lead's first name are sent to Google AI.</p>`}
+async function suggest(id){const m=$("#rm_"+id).value;try{const r=await api("/leads/"+id+"/reply","POST",{message:m});$("#dr_"+id).innerHTML=`<textarea id="dt_${id}" style="margin-top:8px">${esc(r.text)}</textarea><p class="mu">Check the reply, then tap WhatsApp.</p>`}catch(e){toast(e.message)}}
+async function addProp(){try{await api("/props","POST",{bhk:$("#pr_b").value,kind:$("#pr_k").value,area:$("#pr_a").value,price:$("#pr_p").value,contact:$("#pr_c").value,notes:$("#pr_n").value});["pr_a","pr_p","pr_c","pr_n"].forEach(i=>$("#"+i).value="");$("#pr_b").value="";$("#prerr").textContent="";render()}catch(e){$("#prerr").textContent=e.message}}
+async function setProp(id,s){try{await api("/props/"+id,"PUT",{status:s});render()}catch(e){toast(e.message)}}
+async function delProp(id){const b=$("#dp_"+id);if(!b.dataset.s){b.dataset.s=1;b.textContent="Tap again to delete";setTimeout(()=>{b.dataset.s="";b.textContent="Delete"},3500);return}await api("/props/"+id+"/delete","POST");render()}
+async function makeBackup(){try{const r=await api("/backup");$("#bk_t").value=r.text;$("#bk_t").select();toast("Backup ready. Long-press the box, Select all, Copy, and save it (WhatsApp 'Message yourself' works).")}catch(e){toast(e.message)}}
+async function doRestore(){const b=$("#bk_r");if(!b.dataset.s){b.dataset.s=1;b.textContent="Tap again: this REPLACES current data";setTimeout(()=>{b.dataset.s="";b.textContent="Restore from pasted backup"},4000);return}try{const r=await api("/restore","POST",{text:$("#bk_t").value});toast("Restored: "+r.leads+" leads, "+r.props+" properties, "+r.projects+" projects.");go("dashboard")}catch(e){toast(e.message)}b.dataset.s="";b.textContent="Restore from pasted backup"}
 function clearQ(){$("#l_q").value="";$("#l_f").value="";drawLeads()}
-function leadCard(l){return `<div class="card"><div class="row"><b>${esc(l.name)}</b><span class="badge">${esc(l.source)}</span></div><div class="mu">${esc(l.notes||"No requirement noted")}</div>
+function leadCard(l){return `<div class="card"><div class="row"><b>${esc(l.name)}</b><span class="badge">${esc(l.source)}</span><span class="badge">${esc(l.stage)}</span></div><div class="mu">${esc(l.notes||"No requirement noted")}</div>
 <input id="ph_${l.id}" placeholder="Phone number (e.g. 98XXXXXXXX)" value="${esc(l.contact)}" onchange="saveLead(${l.id})" inputmode="tel" style="margin-top:8px">
-<div class="row"><select onchange="setStage(${l.id},this.value)" style="width:auto;margin:0">${STAGES.map(s=>`<option ${s===l.stage?"selected":""}>${s}</option>`).join("")}</select><button class="btn sm g" onclick="draft(${l.id})">Draft message</button><button class="btn sm ok" onclick="openWA(${l.id})">WhatsApp</button></div><div id="dr_${l.id}"></div></div>`}
+<div class="row"><select onchange="setStage(${l.id},this.value)" style="width:auto;margin:0">${STAGES.map(s=>`<option ${s===l.stage?"selected":""}>${s}</option>`).join("")}</select><span class="mu">Follow-up</span><input type="date" value="${esc(l.followup||"")}" onchange="saveFu(${l.id},this.value)" style="width:auto;margin:0"></div>
+<div class="row" style="margin-top:8px"><button class="btn sm g" onclick="draft(${l.id})">Draft message</button><button class="btn sm g" onclick="matches(${l.id})">Matching flats</button><button class="btn sm g" onclick="replyHelper(${l.id})">Reply helper</button><button class="btn sm ok" onclick="openWA(${l.id})">WhatsApp</button></div><div id="dr_${l.id}"></div></div>`}
 function drawLeads(){const q=($("#l_q")?$("#l_q").value:"").toLowerCase().trim(),f=$("#l_f")?$("#l_f").value:"";
  const a=LEADS.filter(l=>(!f||l.stage===f)&&(!q||[l.name,l.contact,l.notes,l.source,l.stage].join(" ").toLowerCase().includes(q)));
  $("#ll").innerHTML=(LEADS.length?`<p class="mu">Showing ${a.length} of ${LEADS.length} leads</p>`:"")+(a.map(leadCard).join("")||`<div class="card">${LEADS.length?"No lead matches your search.":"No leads yet. Import or add your first lead below."}</div>`)}
@@ -169,6 +194,7 @@ async function analyse(){const b=$("#an");b.style.display="block";b.textContent=
 async function draft(id){const box=$("#dr_"+id);box.innerHTML='<p class="mu">Writing...</p>';try{const r=await api("/leads/"+id+"/draft","POST");box.innerHTML=`<textarea id="dt_${id}" style="margin-top:8px">${esc(r.text)}</textarea>${r.warn?`<p class="mu">${esc(r.warn)}</p>`:""}<p class="mu">Check the message, then tap WhatsApp. You press Send yourself.</p>`}catch(e){box.innerHTML="";toast(e.message)}}
 function openWA(id){const l=LEADS.find(x=>x.id===id)||{},ta=$("#dt_"+id),ph=$("#ph_"+id);const text=ta?ta.value:"";let num=String(ph?ph.value:(l.contact||"")).replace(/\D/g,"");if(num.length===10)num="91"+num;else if(num.length===11&&num[0]==="0")num="91"+num.slice(1);
  if(!num)toast("No number saved. WhatsApp will open and you can choose the contact.");
+ api("/leads/"+id+"/touch","POST").catch(()=>{});
  window.location.href="https://wa.me/"+num+(text?"?text="+encodeURIComponent(text):"")}
 
 async function addAuto(){try{await api("/automations","POST",{name:$("#au_n").value,schedule:$("#au_s").value,command:$("#au_c").value});$("#au_n").value="";$("#au_c").value="";$("#auerr").textContent="";render()}catch(e){$("#auerr").textContent=e.message}}
